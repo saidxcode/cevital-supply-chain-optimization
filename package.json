@@ -1,0 +1,22 @@
+{
+  "name": "bejaia-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build --base=./ --outDir docs",
+    "dev": "vite",
+    "format": "prettier --write web/* index.html package.json tsconfig.json"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "lucide-react": "^0.525.0"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5",
+    "typescript": "^5.8.3",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.6",
+    "prettier": "^3.5.3"
+  }
+}
