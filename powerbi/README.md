@@ -1,0 +1,8 @@
+# Power BI Desktop companion
+
+The interactive report is [available in the browser](https://saidxcode.github.io/cevital-supply-chain-optimization/). This folder supplies the source queries, measures and page design for an optional Power BI version. No proprietary PBIX binary is included.
+
+1. Download the repository. In Power Query add a text parameter Folder containing the full path of the data directory, ending in a slash. Create a blank function query called LoadTable using [LoadTable.pq](LoadTable.pq). Use it for sales, products, forecasts, production and scenarios, retaining these exact table names. Example query: `= LoadTable("sales")`.
+2. Use Date for month and numeric types for counts and percentages. Add a calculated table `Calendar = CALENDAR(DATE(2014,1,1),DATE(2018,12,31))`. Mark it as the date table. Relate Calendar[Date] to each fact month and products[product] to each fact product. Use one-to-many, single-direction filters. Keep scenarios disconnected because every row already covers all three products.
+3. Add the measures in [measures.dax](measures.dax) one at a time. Format rates as percentages, costs as DA, volumes as whole pallets.
+4. Build three pages. **Sales** uses a monthly line chart by oil, year-over-year growth and a model selector for forecast errors. **Factory** uses a product-by-month matrix of regular and shared output, late orders and bottles. **Decision** uses two single-select slicers on shock and change with a matrix by buffer, displaying mean cost, cost difference, on-time share and shortage risk. Scenario measures go blank if a cell combines multiple plans.

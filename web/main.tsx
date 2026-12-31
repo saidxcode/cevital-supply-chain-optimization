@@ -40,7 +40,7 @@ const ids = [0, 1, 2],
   buffers = [0, 5, 10, 15],
   colors = ["#087567", "#cc7b27", "#5375ba"];
 const signs = (x: number) => (x > 0 ? "+" : "") + x + "%";
-const base = plans.find((p) => !p.shock && !p.change && !p.buffer)!;
+import exposures from "../data/exposure.json";
 const hash = Number(location.hash.slice(1));
 const icons = [
   LayoutDashboard,
@@ -235,6 +235,9 @@ function App() {
   const f = (v: number) => fmt(v),
     pct = (v: number) => fmt(v, 1) + " %",
     money = (v: number) => fmt(v / 1e6, 2) + " M DA";
+  const [level, setLevel] = useState(0),
+    [holding, storage] = useState(100),
+    [lateFee, fee] = useState(1800);
   const [page, setPage] = useState(icons[hash] ? hash : 0),
     [drawer, open] = useState(false),
     [j, select] = useState(0),
@@ -387,6 +390,8 @@ function App() {
     demand(0);
     capacity(0);
     reserve(15);
+    storage(100);
+    fee(1800);
   };
   const settings = (
     <div className="settings">
@@ -502,6 +507,23 @@ function App() {
       </section>
     </div>
   );
+  const ranked = choices
+    .map((a) => ({
+      b: a.buffer,
+      fill: a.fill,
+      price: Math.round(
+        sum(
+          exposures[plans.indexOf(a)].map(
+            (v, i) => v * [holding, lateFee, 300, 12000, 30][i],
+          ),
+        ),
+      ),
+    }))
+    .sort((a, b) => a.price - b.price);
+  const min = ranked[0].price,
+    dx = Math.max(100000, ranked[3].price - min),
+    lo = Math.min(...ranked.map((r) => r.fill)),
+    dy = Math.max(0.1, Math.max(...ranked.map((r) => r.fill)) - lo);
   const comparison = (
     <Table
       heads={[
@@ -510,6 +532,7 @@ function App() {
         t("Livré à temps", "On time"),
         t("Risque de manque", "Shortage risk"),
         t("Stock moyen", "Avg. stock"),
+        t("Espace en plus", "Extra space"),
       ]}
       rows={choices.map((a) => [
         <button className="link" onClick={() => reserve(a.buffer)}>
@@ -520,6 +543,7 @@ function App() {
         pct(a.fill),
         pct(a.risk),
         f(a.meanStock),
+        pct(a.overflow),
       ])}
     />
   );
@@ -609,7 +633,7 @@ function App() {
                 <h1>{title}</h1>
                 <p>
                   {t(
-                    "Trop peu et les magasins attendent. Trop et le stockage coûte cher. Essayez de garder une partie des commandes en réserve.",
+                    "Trop peu et les magasins attendent. Trop et le stockage coûte cher. Combien de palettes en plus faut-il garder ?",
                     "Too little oil keeps shops waiting. Too much costs money to store. Try keeping some extra pallets in reserve.",
                   )}
                 </p>
@@ -642,7 +666,9 @@ function App() {
         return (
           <>
             <div className="line">
-              <h1>{t("Qu’ont acheté les magasins ?", "What sold?")}</h1>
+              <h1>
+                {t("Combien de palettes ont été vendues ?", "What sold?")}
+              </h1>
               {entries([0, 2014, 2015, 2016, 2017], yr, year, (v) =>
                 v ? String(v) : t("Tout", "All"),
               )}
@@ -744,18 +770,24 @@ function App() {
               </div>
               <p>
                 {t(
-                  "On masque le mois suivant avant chaque prévision. La zone beige couvre 80 % environ des erreurs de 2016. En 2017, elle contient ",
-                  "We hide the next month before each prediction. The tan band uses the 80th percentile of 2016 errors. In 2017, it contains ",
+                  "On masque le mois suivant avant chaque prévision. La zone beige utilise les écarts observés en 2016. En 2017, elle contient ",
+                  "We hide the next month before each prediction. The tan band uses 2016 errors. In 2017, it contains ",
                 )}
-                {pct(s.coverage[k][0])}
+                {pct(s.coverage[k][level])}
                 {t(" des ventes observées.", " of actual observations.")}
               </p>
+              {entries(
+                [0, 1],
+                level,
+                setLevel,
+                (i) => t("Intervalle ", "Band ") + (i ? 95 : 80) + " %",
+              )}
               <Chart
                 lists={[s.y.slice(36), s.pred[k].slice(12)]}
                 names={[t("Ventes", "Sales"), t("Prévision", "Forecast")]}
                 ticks={times.slice(36)}
                 unit={pallet}
-                band={s.width[k][0]}
+                band={s.width[k][level]}
                 fmt={f}
                 tip={table}
               />
@@ -1173,6 +1205,132 @@ function App() {
                   </button>
                 </div>
               )}
+            </section>
+            <section>
+              <div className="line">
+                <h2>
+                  {t(
+                    "Le choix change-t-il si les prix changent ?",
+                    "Would different prices change the decision?",
+                  )}
+                </h2>
+                <button
+                  className="outline"
+                  onClick={() => {
+                    fee(1800);
+                    storage(100);
+                  }}
+                >
+                  <RotateCcw size={16} />
+                  {t("Prix initiaux", "Default prices")}
+                </button>
+              </div>
+              <p>
+                {t(
+                  "Ce graphique seul recalcule le coût des quatre plans déjà établis. Un point vert offre plus de livraisons à temps ou un coût plus bas sans perdre sur l’autre critère. Les plans identiques se superposent.",
+                  "This chart alone reprices four fixed plans. A green dot means no other choice beats it on cost or service without giving something up. Identical choices overlap.",
+                )}
+              </p>
+              <div className="actions">
+                <label className="field">
+                  {t("Stockage", "Storage")} · {holding} DA
+                  <input
+                    type="range"
+                    min="0"
+                    max="800"
+                    step="25"
+                    value={holding}
+                    onChange={(e) => storage(+e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  {t("Retard", "Delay")} · {lateFee} DA
+                  <input
+                    type="range"
+                    min="0"
+                    max="4000"
+                    step="100"
+                    value={lateFee}
+                    onChange={(e) => fee(+e.target.value)}
+                  />
+                </label>
+              </div>
+              <p>
+                {t(
+                  "Par palette et par mois. Le choix le moins cher vise ",
+                  "Per pallet per month. The cheapest target is ",
+                )}
+                <b>
+                  {ranked[0].b}% · {money(ranked[0].price)}
+                </b>
+              </p>
+              <div className="graph">
+                <svg
+                  viewBox="0 0 740 178"
+                  style={{ maxHeight: 230 }}
+                  aria-label="Cost vs service"
+                >
+                  {[0, 0.5, 1].map((i) => (
+                    <g key={i}>
+                      <path
+                        d={"M72 " + (130 - i * 110) + "h600"}
+                        stroke="#d9e3db"
+                        strokeDasharray="4 3"
+                      />
+                      <text x="5" y={134 - i * 110}>
+                        {pct(lo + i * dy)}
+                      </text>
+                      <text textAnchor="middle" x={72 + 600 * i} y="162">
+                        {money(min + i * dx)}
+                      </text>
+                    </g>
+                  ))}
+                  {ranked.map((r) => {
+                    const efficient = !ranked.some(
+                      (z) =>
+                        z.price <= r.price &&
+                        z.fill >= r.fill &&
+                        (z.price < r.price || z.fill > r.fill),
+                    );
+                    return (
+                      <g
+                        key={r.b}
+                        transform={
+                          "translate(" +
+                          (72 + (600 * (r.price - min)) / dx) +
+                          " " +
+                          (130 - (110 * (r.fill - lo)) / dy) +
+                          ")"
+                        }
+                        style={{ cursor: "pointer" }}
+                        onClick={() => reserve(r.b)}
+                      >
+                        <circle
+                          r={buffer === r.b ? 9 : 6}
+                          fill={efficient ? "#09776b" : "#a0aeb2"}
+                          stroke="white"
+                          strokeWidth={2}
+                        />
+                        <text x="12" y="5">
+                          {r.b}%
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+              <Table
+                heads={[
+                  t("Réserve", "Reserve"),
+                  t("Coût recalculé", "Repriced cost"),
+                  t("Livré à temps", "On time"),
+                ]}
+                rows={ranked.map((r) => [
+                  r.b + "%",
+                  money(r.price),
+                  pct(r.fill),
+                ])}
+              />
             </section>
             <div className="two">
               <section>

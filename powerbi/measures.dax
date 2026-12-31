@@ -1,0 +1,23 @@
+Sales pallets = SUM(sales[pallets])
+
+Sales last year = CALCULATE([Sales pallets], DATEADD('Calendar'[Date], -1, YEAR))
+
+Sales growth = DIVIDE([Sales pallets] - [Sales last year], [Sales last year])
+
+Mean error in pallets = AVERAGEX(forecasts, ABS(forecasts[observed]-forecasts[predicted]))
+
+Weighted error = DIVIDE(SUMX(forecasts, ABS(forecasts[observed]-forecasts[predicted])),SUM(forecasts[observed]))
+
+Planned output = SUM(production[regular]) + SUM(production[flex])
+
+Bottles needed = SUMX(production,(production[regular]+production[flex])*RELATED(products[bottles]))
+
+Mean cost DA = IF(COUNTROWS(scenarios)=1, SELECTEDVALUE(scenarios[cost]))
+
+On time = IF(COUNTROWS(scenarios)=1, DIVIDE(SELECTEDVALUE(scenarios[fill]),100))
+
+Any shortage = IF(COUNTROWS(scenarios)=1, DIVIDE(SELECTEDVALUE(scenarios[risk]),100))
+
+Cost without reserve = CALCULATE([Mean cost DA], REMOVEFILTERS(scenarios[buffer]),scenarios[buffer]=0)
+
+Difference DA = IF(NOT ISBLANK([Mean cost DA]), [Cost without reserve]-[Mean cost DA])
